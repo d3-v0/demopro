@@ -1,0 +1,81 @@
+
+import requests
+import csv
+import time
+from bs4 import BeautifulSoup
+from urllib.parse import urljoin
+
+URL = "https://example.com"
+OUTPUT = "website_data.csv"
+
+headers = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120 Safari/537.36"
+}
+
+def crawl_website(url):
+    try:
+        response = requests.get(
+            url,
+            headers=headers,
+            timeout=15
+        )
+        response.raise_for_status()
+        response.encoding = response.apparent_encoding
+
+        soup = BeautifulSoup(response.text, "html.parser")
+        results = []
+
+        # Thu thập các thẻ liên kết
+        for link in soup.find_all("a", href=True):
+            title = link.get_text(" ", strip=True)
+            href = urljoin(url, link["href"])
+
+            if not title or not href.startswith(("http://", "https://")):
+                continue
+
+            # Lấy mô tả nếu có
+            description = ""
+            parent = link.find_parent(["article", "div", "li"])
+
+            if parent:
+                description = parent.get_text(" ", strip=True)[:300]
+
+            results.append({
+                "title": title,
+                "url": href,
+                "description": description
+            })
+
+        return results
+
+    except requests.RequestException as error:
+        print(f"Lỗi truy cập: {error}")
+        return []
+
+
+def save_csv(data):
+    # Loại bỏ URL trùng lặp
+    unique_data = {
+        item["url"]: item for item in data
+    }
+
+    with open(OUTPUT, "w", newline="", encoding="utf-8-sig") as file:
+        writer = csv.DictWriter(
+            file,
+            fieldnames=["title", "url", "description"]
+        )
+
+        writer.writeheader()
+        writer.writerows(unique_data.values())
+
+    print(f"Đã lưu {len(unique_data)} kết quả vào {OUTPUT}")
+
+
+if __name__ == "__main__":
+    print("Đang thu thập dữ liệu...")
+
+    data = crawl_website(URL)
+
+    save_csv(data)
+
+    print("Hoàn thành!")
