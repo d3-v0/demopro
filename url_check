@@ -1,0 +1,74 @@
+
+import requests
+import csv
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+URLS = [
+    "https://google.com",
+    "https://github.com",
+    "https://python.org",
+    "https://openai.com"
+]
+
+def check_url(url):
+    start = time.time()
+
+    try:
+        response = requests.get(
+            url,
+            timeout=10,
+            allow_redirects=True,
+            headers={"User-Agent": "Mozilla/5.0"}
+        )
+
+        elapsed = round(time.time() - start, 2)
+
+        return {
+            "url": url,
+            "status": response.status_code,
+            "final_url": response.url,
+            "response_time": elapsed,
+            "result": "OK" if response.status_code < 400 else "ERROR"
+        }
+
+    except requests.RequestException as error:
+        return {
+            "url": url,
+            "status": "",
+            "final_url": "",
+            "response_time": "",
+            "result": str(error)
+        }
+
+
+def main():
+    print("Đang kiểm tra website...\n")
+
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        results = list(executor.map(check_url, URLS))
+
+    for item in results:
+        print(
+            f"{item['url']} | "
+            f"{item['status']} | "
+            f"{item['response_time']}s | "
+            f"{item['result']}"
+        )
+
+    with open("url_check.csv", "w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.DictWriter(
+            f,
+            fieldnames=[
+                "url", "status", "final_url",
+                "response_time", "result"
+            ]
+        )
+        writer.writeheader()
+        writer.writerows(results)
+
+    print("\nĐã lưu kết quả vào url_check.csv")
+
+
+if __name__ == "__main__":
+    main()
